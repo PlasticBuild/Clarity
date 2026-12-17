@@ -6,7 +6,7 @@ class ComparisonTest {
  public static void main(String[] args)throws IOException{
   try(ZipFile apk=new ZipFile(args[0])){
    short[][] x=Comparison.load(name->apk.getInputStream(apk.getEntry("assets/"+name)));
-   assert x.length==9;
+   assert x.length==10;
    Set<Integer> unique=new HashSet<>();
    short[] frame=new short[Comparison.FRAME];
    for(int i=0;i<x.length;i++){

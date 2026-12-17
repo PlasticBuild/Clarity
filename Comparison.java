@@ -4,8 +4,8 @@ import java.io.*;
 import java.nio.*;
 
 final class Comparison {
- static final String[] names={"Noisy call","RNNoise Balanced","DPDFNet2","DPDFNet8","GTCRN","DeepFilterNet3","Restoration","RNNoise Original","RNNoise Clear"};
- static final String[] files={"noisy","rnnoise","dpdfnet2","dpdfnet8","gtcrn_simple","deepfilter3","restore","rnnoise","rnnoise"};
+ static final String[] names={"Noisy call","RNNoise Balanced","DPDFNet2","DPDFNet8","GTCRN","DeepFilterNet3","Restoration","RNNoise Original","RNNoise Clear","Alien"};
+ static final String[] files={"noisy","rnnoise","dpdfnet2","dpdfnet8","gtcrn_simple","deepfilter3","restore","rnnoise","rnnoise","rnnoise"};
  static final int RATE=16000, LENGTH=168000, FRAME=320;
  interface Source { InputStream open(String name)throws IOException; }
 
@@ -36,6 +36,7 @@ final class Comparison {
    if(i==1||i==8)pcm=Voice.enhance(pcm,i==1);
    clips[i]=n==LENGTH?pcm:interpolate(pcm);
   }
+  clips[9]=alien(clips[7]);
   // Match RMS over exactly the same active speech windows on all tracks.
   double[] energy=new double[names.length];
   for(int start=0;start<LENGTH;start+=800){
@@ -51,6 +52,24 @@ final class Comparison {
     clips[i][j]=(short)Math.round(Math.max(-32000,Math.min(32000,scale*clips[i][j])));
   }
   return clips;
+ }
+ // Two overlapping 40 ms grains read at double speed. Keep the loop length fixed.
+ static short[] alien(short[] x){
+  short[] y=new short[x.length];
+  final int hop=320;
+  for(int i=0;i<x.length;i++){
+   int k=i%hop;
+   double w=.5-.5*Math.cos(Math.PI*k/hop);
+   int early=i+k-hop,late=i+k;
+   double v=(early<0?0:x[early])*(1-w)+(late>=x.length?0:x[late])*w;
+   y[i]=(short)Math.round(v);
+  }
+  return y;
+ }
+ static int db(short[] samples,int start,int count){
+  double sum=0;
+  for(int j=start;j<start+count;j++)sum+=(double)samples[j]*samples[j];
+  return (int)Math.round(10*Math.log10(Math.max(1e-6,sum/count/1073741824.0)));
  }
  static void mix(short[] out,short[] prev,short[] next,int pos){
   for(int i=0;i<FRAME;i++)out[i]=(short)((prev[pos+i]*(FRAME-1-i)+next[pos+i]*i)/(FRAME-1));

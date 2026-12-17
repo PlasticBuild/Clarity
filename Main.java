@@ -23,13 +23,15 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff0c1827);
   scroll.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(23),dp(20),dp(23),dp(25));scroll.addView(page);setContentView(scroll);
-  line("PLASTICBUILD    /    CALL AUDIO   0.7.1",12,accent);
+  line("PLASTICBUILD    /    OFFLINE DIAGNOSTICS   0.8",12,accent);
   line("Clarity",36,-1);mode=line("",17,pale);
 
-  demo=new Demo(this);
+
   line("CALL DIAGNOSTICS",13,accent);
   status=line("A   ·   Original audio",22,accent);
   SharedPreferences settings=getSharedPreferences("sound",0);
+  line("Caller level unavailable  ·  No audio samples",16,0xffffc782);
+  line("Android reports the call mode and output. The shared EQ can be tested by ear. Alien and the meters work only in the sample player.",14,pale);
   auto=new Switch(this);auto.setText("Background calls");auto.setTextSize(17);auto.setMinimumHeight(dp(56));page.addView(auto);
   auto.setOnCheckedChangeListener((v,on)->{
    if(syncing)return;
@@ -41,9 +43,9 @@ public class Main extends Activity {
   });
   line("Listening for call mode requires Background calls. Re-enable after reboot. Shared effects may bypass calls.",15,pale);
   info=line("Ready",14,pale);info.setTextIsSelectable(true);
-  Button test=new Button(this);test.setText("Test call audio · 3 seconds");page.addView(test);
+  Button test=new Button(this);test.setText("Test call EQ · two pulses");page.addView(test);
   test.setOnClickListener(v->probe());
-  line("During a call, tap once while the caller speaks. Listen for a brief muffled sound and automatic return. Keep volume unchanged.",14,pale);
+  line("During a call, tap once while the caller speaks. Listen for two one-second dips with normal speech between them. Keep volume unchanged.",14,pale);
   line("SHARED AUDIO EFFECT",13,accent);
   RadioGroup choices=new RadioGroup(this);
   page.addView(choices);
@@ -68,11 +70,12 @@ public class Main extends Activity {
   GradientDrawable shape=new GradientDrawable();shape.setColor(accent);shape.setCornerRadius(dp(15));toggle.setBackground(shape);toggle.setTextColor(0xff0c1827);
   page.addView(toggle,-1,dp(58));
   toggle.setOnClickListener(v->{if(eq==null){paused=false;startTest();}else{paused=true;stopTest("Original audio");}});
-  Button update=new Button(this);update.setText("Check for updates");page.addView(update);update.setOnClickListener(v->Updates.check(this,true));
-  Updates.schedule(this);Updates.check(this,false);
   line("Speech EQ lifts voice frequencies. Loudness boosts the whole signal, including noise. Device support varies. Shared effects may also change other audio.",15,pale);
   line("RNNoise and DeepFilterNet need audio samples that Android restricts on cellular calls. No microphone access.",14,accent);
 
+  demo=new Demo(this);
+  Button update=new Button(this);update.setText("Check for updates");page.addView(update);update.setOnClickListener(v->Updates.check(this,true));
+  Updates.schedule(this);Updates.check(this,false);
   if(settings.getBoolean("watch",false) && !armed)arm();
  }
  static final String[] names={"Equalizer  ·  Speech clarity","Equalizer  ·  Warm voice","Loudness Enhancer  ·  Full range"};
@@ -96,6 +99,14 @@ public class Main extends Activity {
  }
  static Runnable restore;
  static boolean probing,paused;
+ static void pulse(Equalizer e,Equalizer.Settings dip){
+  if(!probing||eq!=e)return;
+  try{
+   if(!e.hasControl())throw new IllegalStateException();
+   if(dip==null){e.setProperties(original);e.setEnabled(enabled);labelText="Reference level";}
+   else{e.setProperties(dip);e.setEnabled(true);labelText="2 / 2   ·   EQ dip";}
+  }catch(RuntimeException error){stopTest("Test interrupted");}
+ }
  void probe(){
   int m=audio.getMode();
   if(!call(m)){Toast.makeText(this,"No call mode detected",0).show();return;}
@@ -109,14 +120,17 @@ public class Main extends Activity {
    enabled=e.getEnabled();original=e.getProperties();captured=true;
    int cuts=0;
    for(short i=0;i<original.numBands;i++){
-    if(e.getCenterFreq(i)<750000)continue;
+
     int base=enabled?original.bandLevels[i]:0;
-    short cut=(short)Math.max(e.getBandLevelRange()[0],base-900);
+    short cut=(short)Math.max(e.getBandLevelRange()[0],base-1500);
     e.setBandLevel(i,cut);
     if(e.getBandLevel(i)<base)cuts++;
    }
    if(cuts==0||e.setEnabled(true)!=0||!e.getEnabled())throw new IllegalStateException("EQ rejected");
-   labelText="3-second listening test";result="Shared EQ accepted. Listen for a change.";
+   Equalizer.Settings lowered=e.getProperties();
+   labelText="1 / 2   ·   EQ dip";result="Shared EQ accepted. Caller audio unverified.";
+   timer.postDelayed(()->pulse(e,null),1000);
+   timer.postDelayed(()->pulse(e,lowered),2000);
    report(ctx,m,"Test accepted · "+cuts+" bands reduced. Audible change unverified.");
   }catch(RuntimeException error){
    stopTest("Test unavailable");result=error.toString();report(ctx,m,"Test failed · "+result);
@@ -130,6 +144,7 @@ public class Main extends Activity {
  }
  Runnable watch=new Runnable(){public void run(){
   int m=audio.getMode();
+  demo.panel.setVisibility(m==AudioManager.MODE_NORMAL?View.VISIBLE:View.GONE);
   if(m!=AudioManager.MODE_NORMAL && demo.playing)demo.stop();
   if(m!=last && last!=-1 && !armed)stopTest("A   ·   Original audio");
   last=m;
@@ -192,7 +207,7 @@ public class Main extends Activity {
   labelText=label;
  }
  protected void onResume(){super.onResume();last=-1;watch.run();}
- protected void onPause(){demo.stop();timer.removeCallbacks(watch);if((!armed || !call(audio.getMode())) && !probing)stopTest("A   ·   Original audio");super.onPause();}
+ protected void onPause(){demo.stop();timer.removeCallbacks(watch);if(!armed || !call(audio.getMode()))stopTest("A   ·   Original audio");super.onPause();}
 
  void arm(){
   try{startForegroundService(new android.content.Intent(this,Monitor.class));}

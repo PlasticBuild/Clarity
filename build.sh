@@ -1,14 +1,22 @@
-set -e
-mkdir -p classes dex
+#!/usr/bin/env bash
+set -euo pipefail
+: "${CLARITY_KEYSTORE:?Provide the existing release keystore path}"
+: "${CLARITY_PASSWORD_FILE:?Provide the private keystore password file path}"
 export PATH="$PWD/android-15:$PATH"
 J=android-35/android.jar
-java -jar ecj.jar -1.8 -proc:none -nowarn -classpath "$J" -d classes Main.java Monitor.java Updates.java Demo.java Voice.java Comparison.java
-d8 --min-api 31 --lib "$J" --output dex classes/com/plasticbuild/clarityprobe/*.class
-aapt2 compile --dir res -o res.zip
-aapt2 link -A assets -I "$J" --manifest AndroidManifest.xml -o base.apk res.zip
-zip -jq base.apk dex/classes.dex
-zipalign -f 4 base.apk aligned.apk
-if [ ! -f key.p12 ]; then keytool -genkeypair -alias test -keyalg RSA -keysize 2048 -validity 3650 -keystore key.p12 -storepass "$PASS" -dname CN=ClarityTest; fi
-apksigner sign --ks key.p12 --ks-pass env:PASS --out Clarity-0.7.1.apk aligned.apk
-apksigner verify --verbose Clarity-0.7.1.apk
-aapt dump badging Clarity-0.7.1.apk | head -10
+actual=$(keytool -exportcert -alias clarity -keystore "$CLARITY_KEYSTORE" -storepass:file "$CLARITY_PASSWORD_FILE" | sha256sum | cut -d' ' -f1)
+expected=$(cat signing.sha256)
+[[ "$actual" == "$expected" ]] || { echo "Wrong release certificate" >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/classes" "$tmp/dex"
+java -jar ecj.jar -1.8 -proc:none -nowarn -classpath "$J" -d "$tmp/classes" Main.java Monitor.java Updates.java Demo.java Voice.java Comparison.java
+d8 --min-api 31 --lib "$J" --output "$tmp/dex" "$tmp/classes"/com/plasticbuild/clarityprobe/*.class
+aapt2 compile --dir res -o "$tmp/res.zip"
+aapt2 link -A assets -I "$J" --manifest AndroidManifest.xml -o "$tmp/base.apk" "$tmp/res.zip"
+zip -jq "$tmp/base.apk" "$tmp/dex/classes.dex"
+zipalign -f 4 "$tmp/base.apk" "$tmp/aligned.apk"
+apk="Clarity-$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml).apk"
+apksigner sign --ks "$CLARITY_KEYSTORE" --ks-key-alias clarity --ks-pass "file:$CLARITY_PASSWORD_FILE" --out "$apk" "$tmp/aligned.apk"
+apksigner verify --print-certs "$apk" | grep -F "certificate SHA-256 digest: $expected"
+aapt dump badging "$apk" | sed -n '1,14p'

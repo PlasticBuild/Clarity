@@ -12,3 +12,8 @@ tests/
 /*.pcm
 
 models/
+
+private/
+*recovery*.txt
+*.jks
+*.keystore

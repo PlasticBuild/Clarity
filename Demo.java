@@ -8,6 +8,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class Demo {
  final Main owner;
  final Button play;
+ final LinearLayout panel;
+ final TextView[] readings=new TextView[2];
+ final ProgressBar[] meters=new ProgressBar[2];
+ void level(int i,int db){
+  readings[i].setText((i==0?"Sample input    ":"Sample output    ")+(db<=-60?"≤ −60":Integer.toString(db))+" dBFS");
+  meters[i].setProgress(Math.max(0,60+db));
+ }
  final TextView note;
  final String[] labels=Comparison.names;
  final Button[] buttons=new Button[labels.length];
@@ -19,15 +26,22 @@ final class Demo {
    shape.setColor(i==id?owner.accent:0xff1b3248);shape.setCornerRadius(owner.dp(11));
    buttons[i].setBackground(shape);
   }
-  note.setText(labels[id]+"  ·  "+(id==6?"Experimental DPDFNet8 with synthesized upper harmonics.":id==0?"Muffled reference with simulated static.":"Level-matched comparison. Switch while playing."));
+  note.setText(labels[id]+"  ·  "+(id==9?"Alien doubles the pitch of the RNNoise sample. Demo only.":id==6?"Experimental DPDFNet8 with synthesized upper harmonics.":id==0?"Muffled reference with simulated static.":"Level-matched comparison. Switch while playing."));
  }
  volatile int selected;
  final AtomicInteger generation=new AtomicInteger();
  boolean playing;
  Demo(Main a){
   owner=a;
+  LinearLayout outer=a.page; panel=new LinearLayout(a);panel.setOrientation(1);outer.addView(panel,-1,-2);a.page=panel;
   a.line("OFFLINE COMPARISON    /    10.5 s LOOP",13,a.accent);
   play=new Button(a);play.setText("Play sample");a.page.addView(play);
+  for(int j=0;j<2;j++){
+   readings[j]=a.line("",14,a.pale);
+   meters[j]=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);meters[j].setMax(60);
+   meters[j].setProgressTintList(android.content.res.ColorStateList.valueOf(j==0?0xff89baff:a.accent));
+   panel.addView(meters[j],-1,a.dp(10));level(j,-60);
+  }
   LinearLayout row=null;
   for(int i=0;i<labels.length;i++){
    if(i%2==0){row=new LinearLayout(a);a.page.addView(row,-1,-2);}
@@ -38,8 +52,9 @@ final class Demo {
    lp.setMargins(a.dp(3),a.dp(3),a.dp(3),a.dp(3));
    row.addView(b,lp);b.setOnClickListener(v->select(id));
   }
-  note=a.line("",14,a.accent);note.setMinHeight(a.dp(64));select(1);
+  note=a.line("",14,a.accent);note.setMinHeight(a.dp(64));select(9);
   a.line("Demo only. Model outputs were prepared offline from the same Open Speech Repository sample. These buttons do not affect calls.",14,a.pale);
+  a.page=outer;
   play.setOnClickListener(v->{
    if(playing){stop();return;}
    if(a.audio.getMode()!=AudioManager.MODE_NORMAL){Toast.makeText(a,"End the call before playing samples",0).show();return;}
@@ -50,7 +65,7 @@ final class Demo {
   });
  }
  void stop(){
-  generation.incrementAndGet();playing=false;play.setText("Play sample");owner.toggle.setEnabled(true);
+  generation.incrementAndGet();level(0,-60);level(1,-60);playing=false;play.setText("Play sample");owner.toggle.setEnabled(true);
  }
  void stream(int token){
   AudioTrack track=null;
@@ -69,6 +84,10 @@ final class Demo {
     while(written<frame.length && token==generation.get()){
      int count=track.write(frame,written,frame.length-written);
      if(count<=0)throw new IOException();written+=count;
+    }
+    if(pos%(Comparison.FRAME*3)==0){
+     int input=Comparison.db(clips[0],pos,frame.length),output=Comparison.db(frame,0,frame.length);
+     owner.runOnUiThread(()->{if(generation.get()==token){level(0,input);level(1,output);}});
     }
     prev=next;pos=(pos+frame.length)%Comparison.LENGTH;
    }
