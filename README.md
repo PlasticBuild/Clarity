@@ -1,7 +1,11 @@
 # Clarity
-Experimental Android 12+ shared equalizer probe. Play music, press B and compare with A. Repeat on calls. Android may accept the effect without changing call audio. This version intentionally muffles sound for 12 seconds to test compatibility. It does not remove noise.
+[Download the latest APK](https://github.com/PlasticBuild/Clarity/releases/latest) · Android 12+
 
-Enable Background call tests and allow notifications. Android phone and communication modes trigger the test, including outgoing calls and some voice apps. Stop from the notification. Re-enable after reboot or force-stop. The shared effect can affect other media. Keep volume steady.
+Clarity 0.3 replaces the muffling test with selectable audio effects. Try Speech clarity at +2 dB first. Warm voice emphasizes lower frequencies. Loudness Enhancer raises the entire signal including noise. Adjust from +1 to +4 dB. The phone volume setting stays unchanged.
+
+Enable Background calls and allow notifications to apply the selection throughout phone and voice-chat modes. Stop from the notification. Re-enable after reboot, update or force-stop. Manual previews last 12 seconds without background call processing.
+
+Android may accept a shared effect while bypassing it for calls. Effects can also change other media. This app cannot access the raw incoming cellular audio needed for neural denoising.
 
 No microphone, contacts or call log access. Checks the PlasticBuild/Clarity public GitHub Releases API on launch, manually and approximately daily when online. Background alerts require notifications. Boot permission persists the scheduled check. Install updates manually from GitHub.
 

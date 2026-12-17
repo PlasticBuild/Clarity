@@ -9,6 +9,6 @@ aapt2 link -I "$J" --manifest AndroidManifest.xml -o base.apk res.zip
 zip -jq base.apk dex/classes.dex
 zipalign -f 4 base.apk aligned.apk
 if [ ! -f key.p12 ]; then keytool -genkeypair -alias test -keyalg RSA -keysize 2048 -validity 3650 -keystore key.p12 -storepass "$PASS" -dname CN=ClarityTest; fi
-apksigner sign --ks key.p12 --ks-pass env:PASS --out Clarity-0.2.apk aligned.apk
-apksigner verify --verbose Clarity-0.2.apk
-aapt dump badging Clarity-0.2.apk | head -10
+apksigner sign --ks key.p12 --ks-pass env:PASS --out Clarity-0.3.apk aligned.apk
+apksigner verify --verbose Clarity-0.3.apk
+aapt dump badging Clarity-0.3.apk | head -10

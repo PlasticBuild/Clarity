@@ -14,11 +14,11 @@ public class Monitor extends Service implements AudioManager.OnModeChangedListen
   if(registered)return START_STICKY;
   try{
    NotificationManager n=getSystemService(NotificationManager.class);
-   n.createNotificationChannel(new NotificationChannel("monitor","Background call tests",NotificationManager.IMPORTANCE_LOW));
+   n.createNotificationChannel(new NotificationChannel("monitor","Background calls",NotificationManager.IMPORTANCE_LOW));
    PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
    PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Monitor.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
    startForeground(12,new Notification.Builder(this,"monitor")
-    .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off).setContentTitle("Clarity • Call tests on")
+    .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off).setContentTitle("Clarity • Call processing on")
     .setContentText("Listening for call mode changes").setContentIntent(open)
     .setOngoing(true).addAction(new Notification.Action.Builder(null,"Stop",stop).build()).build());
    audio=getSystemService(AudioManager.class);
@@ -30,9 +30,9 @@ public class Monitor extends Service implements AudioManager.OnModeChangedListen
  }
  public void onModeChanged(int mode){
   if(!registered || !Main.armed || previous==mode)return;
-  if(previous!=-1)Main.stopTest("A   ·   Original audio");
+  if(previous!=-1 || Main.eq!=null)Main.stopTest("A   ·   Original audio");
   previous=mode;
-  if(Main.call(mode))Main.startTest(mode);
+  if(Main.call(mode))Main.startTest(this,mode);
  }
  public void onDestroy(){
   Main.armed=false;
