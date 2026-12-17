@@ -10,8 +10,16 @@ expected=$(cat signing.sha256)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/classes" "$tmp/dex"
-java -jar ecj.jar -1.8 -proc:none -nowarn -classpath "$J" -d "$tmp/classes" Main.java Monitor.java Updates.java Demo.java Voice.java Comparison.java
-d8 --min-api 31 --lib "$J" --output "$tmp/dex" "$tmp/classes"/com/plasticbuild/clarityprobe/*.class
+mkdir -p sdk
+for n in api provider shared aidl; do
+  if [[ ! -f sdk/$n.aar ]]; then
+    curl -fsSL "https://repo.maven.apache.org/maven2/dev/rikka/shizuku/$n/13.1.5/$n-13.1.5.aar" -o "sdk/$n.aar"
+  fi
+done
+sha256sum -c shizuku.sha256
+for n in api provider shared aidl; do unzip -p "sdk/$n.aar" classes.jar > "$tmp/$n.jar"; done
+java -jar ecj.jar -1.8 -proc:none -nowarn -classpath "$J:$tmp/api.jar:$tmp/provider.jar:$tmp/shared.jar:$tmp/aidl.jar" -d "$tmp/classes" Main.java Monitor.java Updates.java Demo.java Voice.java Comparison.java Scan.java ScanService.java VoiceSessions.java Curve.java
+d8 --min-api 31 --lib "$J" --output "$tmp/dex" "$tmp/classes"/com/plasticbuild/clarityprobe/*.class "$tmp"/*.jar
 aapt2 compile --dir res -o "$tmp/res.zip"
 aapt2 link -A assets -I "$J" --manifest AndroidManifest.xml -o "$tmp/base.apk" "$tmp/res.zip"
 zip -jq "$tmp/base.apk" "$tmp/dex/classes.dex"

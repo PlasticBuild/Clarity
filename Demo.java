@@ -20,12 +20,29 @@ final class Demo {
  final Button[] buttons=new Button[labels.length];
  void select(int id){
   selected=id;
+  owner.getSharedPreferences("sound",0).edit().putInt("sampleChoice",id).apply();
   for(int i=0;i<labels.length;i++){
    buttons[i].setTextColor(i==id?0xff0c1827:0xffe5f1fc);
    android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
    shape.setColor(i==id?owner.accent:0xff1b3248);shape.setCornerRadius(owner.dp(11));
    buttons[i].setBackground(shape);
   }
+  describe();
+ }
+ void updateMode(int mode){
+  boolean ready=mode==AudioManager.MODE_NORMAL;
+  if(!ready && playing)stop();
+  play.setEnabled(ready);
+  play.setText(ready?"Play sample":"Preview available after call");
+  for(int j=0;j<2;j++){
+   readings[j].setVisibility(ready?0:8);
+   meters[j].setVisibility(ready?0:8);
+  }
+  describe();
+ }
+ void describe(){
+  int id=selected;
+  if(!play.isEnabled()){note.setText(labels[id]+" selected for the next sample. Caller audio is unchanged.");return;}
   note.setText(labels[id]+"  ·  "+(id==9?"Alien doubles the pitch of the RNNoise sample. Demo only.":id==6?"Experimental DPDFNet8 with synthesized upper harmonics.":id==0?"Muffled reference with simulated static.":"Level-matched comparison. Switch while playing."));
  }
  volatile int selected;
@@ -34,7 +51,7 @@ final class Demo {
  Demo(Main a){
   owner=a;
   LinearLayout outer=a.page; panel=new LinearLayout(a);panel.setOrientation(1);outer.addView(panel,-1,-2);a.page=panel;
-  a.line("OFFLINE COMPARISON    /    10.5 s LOOP",13,a.accent);
+  a.line("SAMPLE FILTERS    /    PREVIEW ONLY",13,a.accent);
   play=new Button(a);play.setText("Play sample");a.page.addView(play);
   for(int j=0;j<2;j++){
    readings[j]=a.line("",14,a.pale);
@@ -43,8 +60,10 @@ final class Demo {
    panel.addView(meters[j],-1,a.dp(10));level(j,-60);
   }
   LinearLayout row=null;
-  for(int i=0;i<labels.length;i++){
-   if(i%2==0){row=new LinearLayout(a);a.page.addView(row,-1,-2);}
+  int[] order={0,9,1,3,2,4,5,6,7,8};
+  for(int index=0;index<order.length;index++){
+   int i=order[index];
+   if(index%2==0){row=new LinearLayout(a);a.page.addView(row,-1,-2);}
    final int id=i;
    Button b=buttons[i]=new Button(a);b.setText(labels[i]);b.setTextSize(14);b.setAllCaps(false);
    b.setPadding(a.dp(3),0,a.dp(3),0);
@@ -52,7 +71,7 @@ final class Demo {
    lp.setMargins(a.dp(3),a.dp(3),a.dp(3),a.dp(3));
    row.addView(b,lp);b.setOnClickListener(v->select(id));
   }
-  note=a.line("",14,a.accent);note.setMinHeight(a.dp(64));select(9);
+  note=a.line("",14,a.accent);note.setMinHeight(a.dp(64));select(a.getSharedPreferences("sound",0).getInt("sampleChoice",9));
   a.line("Demo only. Model outputs were prepared offline from the same Open Speech Repository sample. These buttons do not affect calls.",14,a.pale);
   a.page=outer;
   play.setOnClickListener(v->{

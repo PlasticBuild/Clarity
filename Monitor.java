@@ -21,7 +21,7 @@ public class Monitor extends Service implements AudioManager.OnModeChangedListen
  }
  void apply(){
   Main.startTest(this,previous);
-  Main.report(this,previous,Main.eq==null?"Rejected · "+Main.result:"Shared effect accepted · audible change unverified");
+  Main.report(this,previous,Main.eq==null?"Rejected · "+Main.result:Main.routeName()+" accepted · audible change unverified");
  }
  public IBinder onBind(Intent i){return null;}
  public int onStartCommand(Intent i,int flags,int id){
@@ -48,11 +48,11 @@ public class Monitor extends Service implements AudioManager.OnModeChangedListen
  public void onModeChanged(int mode){
   if(!registered || !Main.armed || previous==mode)return;
   if(previous!=-1 || Main.eq!=null)Main.stopTest("A   ·   Original audio");
-  previous=mode; Main.paused=false;handler.removeCallbacksAndMessages(null);
+  if(previous!=-1)Main.session=0; previous=mode; Main.paused=false;handler.removeCallbacksAndMessages(null);
   if(Main.call(mode)){apply();if(Main.eq==null)settle();}
  }
  public void onDestroy(){
-  handler.removeCallbacksAndMessages(null);Main.armed=false;
+  handler.removeCallbacksAndMessages(null);Main.armed=false; Main.session=0;
   Main.stopTest("A   ·   Original audio");
   if(registered){registered=false;audio.removeOnModeChangedListener(this);audio.removeOnCommunicationDeviceChangedListener(routeListener);}
   super.onDestroy();

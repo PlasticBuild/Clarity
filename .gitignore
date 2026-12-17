@@ -17,3 +17,4 @@ private/
 *recovery*.txt
 *.jks
 *.keystore
+sdk/
