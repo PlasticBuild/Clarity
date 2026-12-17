@@ -1,0 +1,9 @@
+*.p12
+.pass
+*.apk
+*.idsig
+*.zip
+*.jar
+classes/
+dex/
+android-*/
