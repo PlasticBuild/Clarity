@@ -30,14 +30,14 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff0c1827);
   scroll.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(23),dp(20),dp(23),dp(25));scroll.addView(page);setContentView(scroll);
-  line("PLASTICBUILD    /    SHIZUKU EQ   0.9",12,accent);
+  line("PLASTICBUILD    /    SHIZUKU EQ   0.9.2",12,accent);
   line("Clarity",36,-1);mode=line("",17,pale);
 
 
   scan=new Scan(this);
   target=line(routeName(),17,0xffffc782);
   Button shared=new Button(this);shared.setText("Use shared EQ");page.addView(shared);
-  shared.setOnClickListener(v->{scan.release();setTarget(0);scan.message.setText("Shared output selected. Calls may bypass it.");});
+  shared.setOnClickListener(v->{scan.release();if(Monitor.instance!=null)Monitor.instance.shared();setTarget(0);scan.message.setText("Shared output selected. Calls may bypass it.");});
   status=line("Original audio",18,accent);
   info=line("Ready",14,pale);info.setTextIsSelectable(true);
   Button test=new Button(this);test.setText("Test call EQ · two pulses");page.addView(test);
@@ -58,8 +58,26 @@ public class Main extends Activity {
     else arm();
    }else {settings.edit().putBoolean("watch",false).apply();armed=false;stopService(new android.content.Intent(this,Monitor.class));stopTest("A   ·   Original audio");}
   });
-  line("Listening for call mode requires Background calls. Re-enable after reboot. Shared effects may bypass calls.",15,pale);
-  line("EQ PRESETS",13,accent);
+  line("Automatically scan and apply saved EQ on calls and output changes. Falls back to shared EQ. After reboot start Shizuku and open Clarity once.",15,pale);
+  line("LIVE CALL EFFECTS",13,accent);
+  Switch noise=new Switch(this),voice=new Switch(this);
+  noise.setText("Denoiser · rumble and hiss EQ");voice.setText("Voice enhancer");
+  for(Switch sw:new Switch[]{noise,voice}){sw.setTextSize(17);sw.setMinimumHeight(dp(52));}
+  noise.setChecked(settings.getBoolean("reduce",false));
+  voice.setChecked(settings.getBoolean("enhance",true));
+  page.addView(noise);
+  line("Cuts low and high frequencies. Cannot remove noise mixed with speech. Neural filters are available in the sample player.",14,pale);
+  page.addView(voice);
+  line("Use either switch or both. With denoising, full-range boost uses EQ bands. Both off restores original audio.",14,pale);
+  LinearLayout presets=new LinearLayout(this);presets.setOrientation(1);
+  LinearLayout root=page;root.addView(presets);page=presets;
+  presets.setVisibility(voice.isChecked()?View.VISIBLE:View.GONE);
+  noise.setOnCheckedChangeListener((v,on)->{settings.edit().putBoolean("reduce",on).apply();refreshEffect();});
+  voice.setOnCheckedChangeListener((v,on)->{
+   settings.edit().putBoolean("enhance",on).apply();
+   presets.setVisibility(on?View.VISIBLE:View.GONE);refreshEffect();
+  });
+  line("VOICE PRESETS",13,accent);
   RadioGroup choices=new RadioGroup(this);
   page.addView(choices);
   for(int i=0;i<names.length;i++){
@@ -97,6 +115,7 @@ public class Main extends Activity {
    public void onStartTrackingTouch(SeekBar bar){}
    public void onStopTrackingTouch(SeekBar bar){settings.edit().putInt("steps",bar.getProgress()).apply();refreshEffect();}
   });
+  page=root;
   toggle=new Button(this); toggle.setText("Apply selected effect"); toggle.setAllCaps(false);
   GradientDrawable shape=new GradientDrawable();shape.setColor(accent);shape.setCornerRadius(dp(15));toggle.setBackground(shape);toggle.setTextColor(0xff0c1827);
   page.addView(toggle,-1,dp(58));
@@ -113,6 +132,8 @@ public class Main extends Activity {
  static final String[] names={"Equalizer  ·  Speech clarity","Equalizer  ·  Warm voice","Loudness Enhancer  ·  Full range","Custom · 10-band EQ"};
  void refreshEffect(){
   paused=false;
+  if(!effects(this)){stopTest("Original audio");result="Both effects off";return;}
+  if(armed && call(audio.getMode()) && Monitor.instance!=null && eq==null){Monitor.instance.schedule();return;}
   if(eq!=null || (armed && call(audio.getMode()))){
    stopTest("Original audio");startTest();
   }
@@ -180,7 +201,7 @@ public class Main extends Activity {
    demo.updateMode(m);
    if(!armed && last!=-1)session=0;
    if(!call(m))session=0;
-   if(last!=-1){scan.release();scan.message.setText("Audio mode changed. Scan during the call.");}
+   if(last!=-1){scan.release();scan.message.setText("Audio mode changed. See Last detection for automatic scans.");}
   }
   target.setText(routeName());
 
@@ -196,13 +217,19 @@ public class Main extends Activity {
  static String route(int t){switch(t){case 1:return "Earpiece";case 2:return "Speaker";case 7:case 26:return "Bluetooth";case 3:case 4:case 22:return "Headset"; default:return "Device "+t;}}
  static Runnable end=()->stopTest("A   ·   Original audio");
  void startTest(){startTest(this,audio.getMode());}
+ static boolean effects(Context c){
+  SharedPreferences prefs=c.getSharedPreferences("sound",0);
+  return prefs.getBoolean("enhance",true)||prefs.getBoolean("reduce",false);
+ }
  static void startTest(Context context,int last){
   if(eq!=null)return;
   SharedPreferences prefs=context.getSharedPreferences("sound",0);
+  boolean reduce=prefs.getBoolean("reduce",false),enhance=prefs.getBoolean("enhance",true);
+  if(!reduce&&!enhance){result="Both effects off";labelText="Original audio";return;}
   int engine=prefs.getInt("engine",0),gain=100*(1+prefs.getInt("steps",1));
   captured=false;
   try{
-   eq=engine==2?new LoudnessEnhancer(session):new Equalizer(0,session);
+   eq=engine==2&&!reduce?new LoudnessEnhancer(session):new Equalizer(0,session);
    if(!eq.hasControl())throw new IllegalStateException("Effect busy");
    enabled=eq.getEnabled();
    if(eq instanceof Equalizer){
@@ -213,8 +240,8 @@ public class Main extends Activity {
     for(int j=0;j<bands.length;j++)bands[j]=prefs.getInt("band"+j,bands[j]);
     for(short i=0;i<original.numBands;i++){
      int freq=e.getCenterFreq(i)/1000;
-     int target=level(engine,freq,enabled?original.bandLevels[i]:0,gain,maximum);
-     if(engine==3)target=Math.max(e.getBandLevelRange()[0],Math.min(maximum,(enabled?original.bandLevels[i]:0)+Curve.gain(freq,bands)));
+     int delta=Curve.delta(freq,reduce,enhance,engine,gain,bands);
+     int target=Math.max(e.getBandLevelRange()[0],Math.min(maximum,(enabled?original.bandLevels[i]:0)+delta));
      if(target!=original.bandLevels[i])e.setBandLevel(i,(short)target);
      if(e.getBandLevel(i)!=(enabled?original.bandLevels[i]:0))changes++;
     }
@@ -226,14 +253,10 @@ public class Main extends Activity {
     l.setTargetGain(gain);
    }
    if(eq.setEnabled(true)!=0||!eq.getEnabled())throw new IllegalStateException("Effect rejected");
-   result=names[engine]+(engine==3?"":"   +"+gain/100+" dB requested")+(eq instanceof Equalizer?" · "+original.numBands+" device bands":"");
+   result=(reduce?"Noise EQ"+(enhance?" + ":""):"")+(enhance?names[engine]+(engine==3?"":"   +"+gain/100+" dB requested"):"")+(eq instanceof Equalizer?" · "+original.numBands+" device bands":"");
    labelText=call(last)&&armed?"Effect accepted":"12-second preview";
    if(!armed || !call(last))timer.postDelayed(end,12000);
   }catch(RuntimeException e){stopTest("Effect unavailable");result=(routeName()+" · "+e.toString());}
- }
- static int level(int profile,int hz,int base,int gain,int max){
-  boolean speech=profile==0?hz>=750&&hz<=4800:hz>=200&&hz<=1500;
-  return speech?Math.min(max,base+gain):base;
  }
  static void stopTest(String label){
   if(restore!=null)timer.removeCallbacks(restore);restore=null;probing=false;
@@ -249,7 +272,7 @@ public class Main extends Activity {
  }
  protected void onResume(){super.onResume();scan.visible=true;last=-1;watch.run();}
  protected void onDestroy(){scan.close();super.onDestroy();}
- protected void onPause(){scan.visible=false;if(!armed)session=0;demo.stop();timer.removeCallbacks(watch);if(!armed || !call(audio.getMode()))stopTest("A   ·   Original audio");super.onPause();}
+ protected void onPause(){scan.visible=false;scan.release();if(!armed)session=0;demo.stop();timer.removeCallbacks(watch);if(!armed || !call(audio.getMode()))stopTest("A   ·   Original audio");super.onPause();}
 
  void arm(){
   try{startForegroundService(new android.content.Intent(this,Monitor.class));}

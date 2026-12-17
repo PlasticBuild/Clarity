@@ -16,18 +16,28 @@ final class Demo {
   meters[i].setProgress(Math.max(0,60+db));
  }
  final TextView note;
- final String[] labels=Comparison.names;
- final Button[] buttons=new Button[labels.length];
- void select(int id){
-  selected=id;
-  owner.getSharedPreferences("sound",0).edit().putInt("sampleChoice",id).apply();
-  for(int i=0;i<labels.length;i++){
-   buttons[i].setTextColor(i==id?0xff0c1827:0xffe5f1fc);
-   android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
-   shape.setColor(i==id?owner.accent:0xff1b3248);shape.setCornerRadius(owner.dp(11));
-   buttons[i].setBackground(shape);
-  }
+ final String[] labels={"Off","RNNoise","DPDFNet2","DPDFNet8","GTCRN","DeepFilterNet3","Restoration"};
+ final String[] styles={"Off","Balanced","Clear"};
+ int model,style;
+ boolean alien;
+ void select(){
+  selected=model+7*style+(alien?21:0);
+  owner.getSharedPreferences("sound",0).edit().putInt("stack",selected).apply();
   describe();
+ }
+ Spinner picker(String[] entries,int initial,boolean denoiser){
+  Spinner box=new Spinner(owner);
+  ArrayAdapter<String> adapter=new ArrayAdapter<>(owner,android.R.layout.simple_spinner_item,entries);
+  adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+  box.setAdapter(adapter);box.setSelection(initial);panel.addView(box,-1,owner.dp(52));
+  box.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+   public void onItemSelected(AdapterView<?> parent,android.view.View view,int pos,long id){
+    if(denoiser)model=pos;else style=pos;
+    select();
+   }
+   public void onNothingSelected(AdapterView<?> parent){}
+  });
+  return box;
  }
  void updateMode(int mode){
   boolean ready=mode==AudioManager.MODE_NORMAL;
@@ -41,9 +51,8 @@ final class Demo {
   describe();
  }
  void describe(){
-  int id=selected;
-  if(!play.isEnabled()){note.setText(labels[id]+" selected for the next sample. Caller audio is unchanged.");return;}
-  note.setText(labels[id]+"  ·  "+(id==9?"Alien doubles the pitch of the RNNoise sample. Demo only.":id==6?"Experimental DPDFNet8 with synthesized upper harmonics.":id==0?"Muffled reference with simulated static.":"Level-matched comparison. Switch while playing."));
+  note.setText("Denoiser · "+labels[model]+"   /   Voice · "+styles[style]+(alien?"   /   Alien":"")+
+    (play.isEnabled()?"\nSwitch while playing.":"\nSample only. Caller audio is unchanged."));
  }
  volatile int selected;
  final AtomicInteger generation=new AtomicInteger();
@@ -59,20 +68,17 @@ final class Demo {
    meters[j].setProgressTintList(android.content.res.ColorStateList.valueOf(j==0?0xff89baff:a.accent));
    panel.addView(meters[j],-1,a.dp(10));level(j,-60);
   }
-  LinearLayout row=null;
-  int[] order={0,9,1,3,2,4,5,6,7,8};
-  for(int index=0;index<order.length;index++){
-   int i=order[index];
-   if(index%2==0){row=new LinearLayout(a);a.page.addView(row,-1,-2);}
-   final int id=i;
-   Button b=buttons[i]=new Button(a);b.setText(labels[i]);b.setTextSize(14);b.setAllCaps(false);
-   b.setPadding(a.dp(3),0,a.dp(3),0);
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,a.dp(50),1);
-   lp.setMargins(a.dp(3),a.dp(3),a.dp(3),a.dp(3));
-   row.addView(b,lp);b.setOnClickListener(v->select(id));
-  }
-  note=a.line("",14,a.accent);note.setMinHeight(a.dp(64));select(a.getSharedPreferences("sound",0).getInt("sampleChoice",9));
-  a.line("Demo only. Model outputs were prepared offline from the same Open Speech Repository sample. These buttons do not affect calls.",14,a.pale);
+  android.content.SharedPreferences prefs=a.getSharedPreferences("sound",0);
+  int old=prefs.getInt("sampleChoice",1);
+  int stack=prefs.getInt("stack",new int[]{0,8,2,3,4,5,6,1,15,22}[old]);
+  model=stack%7;style=(stack/7)%3;alien=stack>=21;
+  a.line("Denoiser",16,a.accent);picker(labels,model,true);
+  a.line("Voice enhancer",16,a.accent);picker(styles,style,false);
+  Switch pitch=new Switch(a);pitch.setText("Alien · double pitch");pitch.setChecked(alien);
+  panel.addView(pitch,-1,a.dp(48));
+  pitch.setOnCheckedChangeListener((v,on)->{alien=on;select();});
+  note=a.line("",14,a.accent);note.setMinHeight(a.dp(64));select();
+  a.line("Demo only. Model outputs were prepared offline from the same Open Speech Repository sample. These controls are independent of call EQ.",14,a.pale);
   a.page=outer;
   play.setOnClickListener(v->{
    if(playing){stop();return;}
@@ -89,7 +95,7 @@ final class Demo {
  void stream(int token){
   AudioTrack track=null;
   try{
-   short[][] clips=Comparison.load(name->owner.getAssets().open(name));
+   short[][] clips=Comparison.stack(Comparison.load(name->owner.getAssets().open(name)));
    if(token!=generation.get())return;
    track=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
     .setAudioFormat(new AudioFormat.Builder().setSampleRate(Comparison.RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())

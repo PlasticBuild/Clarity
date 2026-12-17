@@ -7,6 +7,16 @@ class ComparisonTest {
   try(ZipFile apk=new ZipFile(args[0])){
    short[][] x=Comparison.load(name->apk.getInputStream(apk.getEntry("assets/"+name)));
    assert x.length==10;
+   short[][] combos=Comparison.stack(x);
+   Set<Integer> seen=new HashSet<>();
+   for(short[] track:combos){
+    assert track.length==Comparison.LENGTH;
+    assert seen.add(Arrays.hashCode(track));
+    for(short v:track)assert Math.abs(v)<32000;
+   }
+   assert seen.size()==42 && combos[0]==x[0] && combos[1]==x[7];
+   assert combos[8]==x[1] && combos[15]==x[8] && Arrays.equals(combos[22],Comparison.alien(x[7]));
+   System.out.println("42 sample combinations passed");
    Set<Integer> unique=new HashSet<>();
    short[] frame=new short[Comparison.FRAME];
    for(int i=0;i<x.length;i++){

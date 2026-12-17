@@ -11,6 +11,13 @@ final class RoutingTest {
   v.add(voice.replace("471","482"));assert v.result()==-2;
   for(int i=0;i<10;i++)assert Curve.gain(Curve.HZ[i],Curve.DEFAULT)==100*Curve.DEFAULT[i];
   assert Curve.gain(1414,Curve.DEFAULT)==200;
+  for(int engine=0;engine<4;engine++)for(int hz:Curve.HZ){
+   assert Curve.delta(hz,false,false,engine,300,Curve.DEFAULT)==0;
+   int noise=Curve.delta(hz,true,false,engine,300,Curve.DEFAULT);
+   int enhancement=Curve.delta(hz,false,true,engine,300,Curve.DEFAULT);
+   assert noise<=0 && (hz!=63 || noise==-800);
+   assert Curve.delta(hz,true,true,engine,300,Curve.DEFAULT)==noise+enhancement;
+  }
   System.out.println("Routing and curve tests passed");
  }
 }

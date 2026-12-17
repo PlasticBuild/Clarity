@@ -53,6 +53,34 @@ final class Comparison {
   }
   return clips;
  }
+ // Precompute combinations off the UI thread so switching only needs a crossfade.
+ static short[][] stack(short[][] tracks){
+  short[][] result=new short[42][];
+  for(int i=0;i<21;i++){
+   int model=i%7,style=i/7;
+   short[] dry=tracks[model==1?7:model];
+   result[i]=style==0?dry:model==1?tracks[style==1?1:8]:presence(dry,style);
+   result[i+21]=alien(result[i]);
+  }
+  return result;
+ }
+ // Peaking EQ centered at 2 kHz, with energy matching and peak headroom.
+ static short[] presence(short[] x,int style){
+  double a=Math.pow(10,(style==1?4:7)/40.0),w=2*Math.PI*2000/RATE;
+  double alpha=Math.sin(w)/1.6,c=-2*Math.cos(w),den=1+alpha/a;
+  double prev=0,older=0,input=0,output=0,peak=1;
+  double[] y=new double[x.length];
+  for(int i=0;i<x.length;i++){
+   double v=((1+alpha*a)*x[i]+c*((i>0?x[i-1]:0)-prev)
+     +(1-alpha*a)*(i>1?x[i-2]:0)-(1-alpha/a)*older)/den;
+   older=prev;prev=y[i]=v;
+   input+=(double)x[i]*x[i];output+=v*v;peak=Math.max(peak,Math.abs(v));
+  }
+  double scale=Math.min(31000/peak,Math.sqrt(input/Math.max(1,output)));
+  short[] z=new short[x.length];
+  for(int i=0;i<x.length;i++)z[i]=(short)Math.round(y[i]*scale);
+  return z;
+ }
  // Two overlapping 40 ms grains read at double speed. Keep the loop length fixed.
  static short[] alien(short[] x){
   short[] y=new short[x.length];
