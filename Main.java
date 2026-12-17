@@ -23,13 +23,27 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff0c1827);
   scroll.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(23),dp(20),dp(23),dp(25));scroll.addView(page);setContentView(scroll);
-  line("PLASTICBUILD    /    CALL AUDIO   0.5",12,accent);
+  line("PLASTICBUILD    /    CALL AUDIO   0.6",12,accent);
   line("Clarity",36,-1);mode=line("",17,pale);
-  demo=new Demo(this);
-  line("LIVE AUDIO",13,accent);
+
+  line("CALL DIAGNOSTICS",13,accent);
   status=line("A   ·   Original audio",22,accent);
   SharedPreferences settings=getSharedPreferences("sound",0);
-  line("PROCESSING ENGINE",13,accent);
+  auto=new Switch(this);auto.setText("Background calls");auto.setTextSize(17);auto.setMinimumHeight(dp(56));page.addView(auto);
+  auto.setOnCheckedChangeListener((v,on)->{
+   if(syncing)return;
+   if(on){
+    if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+     requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},42);
+    else arm();
+   }else {settings.edit().putBoolean("watch",false).apply();armed=false;stopService(new android.content.Intent(this,Monitor.class));stopTest("A   ·   Original audio");}
+  });
+  line("Listening for call mode requires Background calls. Re-enable after reboot. Shared effects may bypass calls.",15,pale);
+  info=line("Ready",14,pale);info.setTextIsSelectable(true);
+  Button test=new Button(this);test.setText("Test call audio · 3 seconds");page.addView(test);
+  test.setOnClickListener(v->probe());
+  line("During a call, tap once while the caller speaks. Listen for a brief muffled sound and automatic return. Keep volume unchanged.",14,pale);
+  line("SHARED AUDIO EFFECT",13,accent);
   RadioGroup choices=new RadioGroup(this);
   page.addView(choices);
   for(int i=0;i<names.length;i++){
@@ -52,43 +66,80 @@ public class Main extends Activity {
   toggle=new Button(this); toggle.setText("Apply selected effect"); toggle.setAllCaps(false);
   GradientDrawable shape=new GradientDrawable();shape.setColor(accent);shape.setCornerRadius(dp(15));toggle.setBackground(shape);toggle.setTextColor(0xff0c1827);
   page.addView(toggle,-1,dp(58));
-  toggle.setOnClickListener(v->{if(eq==null)startTest();else stopTest("A   ·   Original audio");});
-  auto=new Switch(this);auto.setText("Background calls");auto.setTextSize(17);auto.setMinimumHeight(dp(56));page.addView(auto);
-  auto.setOnCheckedChangeListener((v,on)->{
-   if(syncing)return;
-   if(on){
-    if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
-     requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},42);
-    else arm();
-   }else {armed=false;stopService(new android.content.Intent(this,Monitor.class));stopTest("A   ·   Original audio");}
-  });
-  line("Applies during phone and voice-chat modes. Re-enable after reboot. Outside calls, preview for 12 seconds.",15,pale);
-  info=line("Ready",14,pale);info.setTextIsSelectable(true);
+  toggle.setOnClickListener(v->{if(eq==null){paused=false;startTest();}else{paused=true;stopTest("Original audio");}});
   Button update=new Button(this);update.setText("Check for updates");page.addView(update);update.setOnClickListener(v->Updates.check(this,true));
   Updates.schedule(this);Updates.check(this,false);
   line("Speech EQ lifts voice frequencies. Loudness boosts the whole signal, including noise. Device support varies. Shared effects may also change other audio.",15,pale);
   line("RNNoise, DeepFilterNet and WebRTC need audio samples that Android restricts on cellular calls. No microphone access.",14,accent);
+  demo=new Demo(this);
+  if(settings.getBoolean("watch",false) && !armed)arm();
  }
  static final String[] names={"Equalizer  ·  Speech clarity","Equalizer  ·  Warm voice","Loudness Enhancer  ·  Full range"};
  void refreshEffect(){
+  paused=false;
   if(eq!=null || (armed && call(audio.getMode()))){
    stopTest("Original audio");startTest();
   }
  }
- static boolean call(int m){return m==2||m==3;}
+ static boolean call(int m){return m==2||m==3||m==5||m==6;}
+ static String modeName(int m){
+  switch(m){case 2:return "Phone call";case 3:return "Voice chat";case 5:return "Redirected call";case 6:return "Redirected chat";case 0:return "Normal audio";default:return "Mode "+m;}
+ }
+ static void report(Context c,int m,String message){
+  String device="Unknown output";
+  try{
+   AudioDeviceInfo d=c.getSystemService(AudioManager.class).getCommunicationDevice();
+   if(d!=null)device=route(d.getType());
+  }catch(RuntimeException ignored){}
+  c.getSharedPreferences("sound",0).edit().putString("last","Last detection · "+modeName(m)+" / "+device+"\n"+message).apply();
+ }
+ static Runnable restore;
+ static boolean probing,paused;
+ void probe(){
+  int m=audio.getMode();
+  if(!call(m)){Toast.makeText(this,"No call mode detected",0).show();return;}
+  if(probing)return;
+  boolean resume=eq!=null&&armed;
+  Context ctx=getApplicationContext();
+  stopTest("Original audio");probing=true;paused=true;
+  try{
+   Equalizer e=new Equalizer(0,0);eq=e;
+   if(!e.hasControl())throw new IllegalStateException("EQ busy");
+   enabled=e.getEnabled();original=e.getProperties();captured=true;
+   int cuts=0;
+   for(short i=0;i<original.numBands;i++){
+    if(e.getCenterFreq(i)<750000)continue;
+    int base=enabled?original.bandLevels[i]:0;
+    short cut=(short)Math.max(e.getBandLevelRange()[0],base-900);
+    e.setBandLevel(i,cut);
+    if(e.getBandLevel(i)<base)cuts++;
+   }
+   if(cuts==0||e.setEnabled(true)!=0||!e.getEnabled())throw new IllegalStateException("EQ rejected");
+   labelText="3-second listening test";result="Shared EQ accepted. Listen for a change.";
+   report(ctx,m,"Test accepted · "+cuts+" bands reduced. Audible change unverified.");
+  }catch(RuntimeException error){
+   stopTest("Test unavailable");result=error.toString();report(ctx,m,"Test failed · "+result);
+   if(resume){paused=false;startTest(ctx,m);}return;
+  }
+  restore=()->{
+   stopTest("Original audio");
+   if(resume&&armed&&ctx.getSystemService(AudioManager.class).getMode()==m){paused=false;startTest(ctx,m);}
+  };
+  timer.postDelayed(restore,3000);
+ }
  Runnable watch=new Runnable(){public void run(){
   int m=audio.getMode();
   if(m!=AudioManager.MODE_NORMAL && demo.playing)demo.stop();
   if(m!=last && last!=-1 && !armed)stopTest("A   ·   Original audio");
   last=m;
   syncing=true;auto.setChecked(armed);syncing=false;
-  status.setText(labelText);info.setText(result);toggle.setText(eq==null?"Apply selected effect":"A   •   Restore now");
+  status.setText(labelText);info.setText(result+"\n"+getSharedPreferences("sound",0).getString("last","No call detected yet"));toggle.setText(eq==null?"Apply selected effect":"A   •   Restore now");
   AudioDeviceInfo d=audio.getCommunicationDevice();
-  mode.setText((m==2?"Phone call":m==3?"Voice chat":m==0?"Normal audio":"Audio mode "+m)+(call(m)&&d!=null?"  /  "+route(d.getType()):""));
+  mode.setText(modeName(m)+(call(m)&&d!=null?"  /  "+route(d.getType()):""));
   if(eq!=null&&!eq.hasControl())stopTest("Effect control lost");
   timer.postDelayed(this,350);
  }};
- String route(int t){switch(t){case 1:return "Earpiece";case 2:return "Speaker";case 7:case 26:return "Bluetooth";case 3:case 4:case 22:return "Headset"; default:return "Device "+t;}}
+ static String route(int t){switch(t){case 1:return "Earpiece";case 2:return "Speaker";case 7:case 26:return "Bluetooth";case 3:case 4:case 22:return "Headset"; default:return "Device "+t;}}
  static Runnable end=()->stopTest("A   ·   Original audio");
  void startTest(){startTest(this,audio.getMode());}
  static void startTest(Context context,int last){
@@ -119,7 +170,7 @@ public class Main extends Activity {
    }
    if(eq.setEnabled(true)!=0||!eq.getEnabled())throw new IllegalStateException("Effect rejected");
    result=names[engine]+"   +"+gain/100+" dB requested";
-   labelText=call(last)&&armed?"Call effect on":"12-second preview";
+   labelText=call(last)&&armed?"Shared effect accepted":"12-second preview";
    if(!armed || !call(last))timer.postDelayed(end,12000);
   }catch(RuntimeException e){stopTest("Effect unavailable");result=("Session 0: "+e.toString());}
  }
@@ -128,18 +179,19 @@ public class Main extends Activity {
   return speech?Math.min(max,base+gain):base;
  }
  static void stopTest(String label){
+  if(restore!=null)timer.removeCallbacks(restore);restore=null;probing=false;
   timer.removeCallbacks(end);
   if(eq!=null){
    try{if(captured&&eq.hasControl()){
     if(!enabled)eq.setEnabled(false);
     if(eq instanceof Equalizer)((Equalizer)eq).setProperties(original);else ((LoudnessEnhancer)eq).setTargetGain(oldGain);if(enabled)eq.setEnabled(true);
    }}catch(RuntimeException e){label="Check system EQ settings";}
-   finally{eq.release();eq=null;original=null;}
+   finally{eq.release();eq=null;original=null;captured=false;}
   }
   labelText=label;
  }
  protected void onResume(){super.onResume();last=-1;watch.run();}
- protected void onPause(){demo.stop();timer.removeCallbacks(watch);if(!armed || !call(audio.getMode()))stopTest("A   ·   Original audio");super.onPause();}
+ protected void onPause(){demo.stop();timer.removeCallbacks(watch);if((!armed || !call(audio.getMode())) && !probing)stopTest("A   ·   Original audio");super.onPause();}
 
  void arm(){
   try{startForegroundService(new android.content.Intent(this,Monitor.class));}
