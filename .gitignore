@@ -7,3 +7,6 @@
 classes/
 dex/
 android-*/
+
+tests/
+/*.pcm

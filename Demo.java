@@ -9,7 +9,7 @@ final class Demo {
  final Main owner;
  final Button play;
  final TextView note;
- final String[] labels={"Noisy call","RNNoise","WebRTC","SpeexDSP"};
+ final String[] labels={"Noisy call","RNNoise  ·  Original","RNNoise  ·  Clear","RNNoise  ·  Balanced","WebRTC","SpeexDSP"};
  final String[] files={"noisy","rnnoise","webrtc","speex"};
  volatile int selected;
  final AtomicInteger generation=new AtomicInteger();
@@ -19,11 +19,11 @@ final class Demo {
   a.line("DENOISER COMPARISON",13,a.accent);
   play=new Button(a);play.setText("Play sample");a.page.addView(play);
   RadioGroup group=new RadioGroup(a);a.page.addView(group);
-  for(int i=0;i<4;i++){
+  for(int i=0;i<labels.length;i++){
    RadioButton b=new RadioButton(a);b.setId(210+i);b.setText(labels[i]);b.setTextSize(16);b.setMinimumHeight(a.dp(44));group.addView(b);
   }
-  group.check(210);
-  note=a.line("10.5 s loop  ·  Switch while listening. These are preprocessed samples only. Speech from Open Speech Repository with simulated call distortion.",14,a.pale);
+  selected=2;group.check(212);
+  note=a.line("Clear emphasizes consonants. Balanced also lifts soft syllables. Both run locally on a pre-denoised sample. Demo only. Speech from Open Speech Repository.",14,a.pale);
   group.setOnCheckedChangeListener((g,id)->selected=id-210);
   play.setOnClickListener(v->{
    if(playing){stop();return;}
@@ -40,12 +40,17 @@ final class Demo {
  void stream(int token){
   AudioTrack track=null;
   try{
-   short[][] clips=new short[4][84000];
-   for(int i=0;i<4;i++){
+   short[][] clips=new short[labels.length][];
+   for(int i=0;i<files.length;i++){
     byte[] data=new byte[168000];
     try(DataInputStream in=new DataInputStream(owner.getAssets().open(files[i]+".pcm"))){in.readFully(data);}
-    ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(clips[i]);
+    short[] pcm=new short[84000];
+    ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm);
+    clips[i<2?i:i+2]=pcm;
    }
+   if(token!=generation.get())return;
+   clips[2]=Voice.enhance(clips[1],false);
+   clips[3]=Voice.enhance(clips[1],true);
    if(token!=generation.get())return;
    track=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
     .setAudioFormat(new AudioFormat.Builder().setSampleRate(8000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
