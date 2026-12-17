@@ -1,7 +1,9 @@
 # Clarity
 [Download the latest APK](https://github.com/PlasticBuild/Clarity/releases/latest) · Android 12+
 
-Clarity 0.3 replaces the muffling test with selectable audio effects. Try Speech clarity at +2 dB first. Warm voice emphasizes lower frequencies. Loudness Enhancer raises the entire signal including noise. Adjust from +1 to +4 dB. The phone volume setting stays unchanged.
+Clarity 0.4 includes a looping comparison. Tap Play sample and switch among the noisy reference, RNNoise, WebRTC and SpeexDSP. The selection only changes the demo. Playback stops when you leave the app.
+
+Live audio replaces the muffling test with selectable audio effects. Try Speech clarity at +2 dB first. Warm voice emphasizes lower frequencies. Loudness Enhancer raises the entire signal including noise. Adjust from +1 to +4 dB. The phone volume setting stays unchanged.
 
 Enable Background calls and allow notifications to apply the selection throughout phone and voice-chat modes. Stop from the notification. Re-enable after reboot, update or force-stop. Manual previews last 12 seconds without background call processing.
 
@@ -14,3 +16,6 @@ Use Linux with Java 21, zip, Android API 35 platform in android-35/, Android bui
 
 ## Releases
 Increment versionCode and versionName and update the build output filename. Publish a stable GitHub release tagged vX.Y or vX.Y.Z with the signed APK attached and mark it latest. Drafts and prereleases do not trigger alerts.
+
+## Comparison audio
+Source: [Open Speech Repository](https://www.voiptroubleshooter.com/open_speech/american/OSR_us_000_0010_8k.wav), American English Harvard sentences. [Usage terms](https://www.voiptroubleshooter.com/open_speech/about.html). The sample simulates a poor call with a 320–2300 Hz speech band and added hiss. Run python samples.py with the dependencies listed in the script to regenerate the four mono 8 kHz PCM tracks. Each processor receives the same noisy source. The outputs are time-aligned by cross-correlation and matched for active speech RMS. Playback crossfades over 20 ms. These are offline examples, not live call filters.

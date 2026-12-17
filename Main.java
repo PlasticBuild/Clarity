@@ -8,7 +8,7 @@ import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 public class Main extends Activity {
- AudioManager audio; static AudioEffect eq; static int oldGain; static boolean captured; static Equalizer.Settings original; static boolean enabled;
+ Demo demo; AudioManager audio; static AudioEffect eq; static int oldGain; static boolean captured; static Equalizer.Settings original; static boolean enabled;
  static String result="Ready", labelText="A   ·   Original audio"; static boolean armed;
  static Handler timer=new Handler(Looper.getMainLooper());
  LinearLayout page; TextView mode,status,info; Button toggle; Switch auto; boolean syncing;
@@ -23,8 +23,10 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff0c1827);
   scroll.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(23),dp(20),dp(23),dp(25));scroll.addView(page);setContentView(scroll);
-  line("PLASTICBUILD    /    CALL AUDIO   0.3",12,accent);
+  line("PLASTICBUILD    /    CALL AUDIO   0.4",12,accent);
   line("Clarity",36,-1);mode=line("",17,pale);
+  demo=new Demo(this);
+  line("LIVE AUDIO",13,accent);
   status=line("A   ·   Original audio",22,accent);
   SharedPreferences settings=getSharedPreferences("sound",0);
   line("PROCESSING ENGINE",13,accent);
@@ -76,6 +78,7 @@ public class Main extends Activity {
  static boolean call(int m){return m==2||m==3;}
  Runnable watch=new Runnable(){public void run(){
   int m=audio.getMode();
+  if(m!=AudioManager.MODE_NORMAL && demo.playing)demo.stop();
   if(m!=last && last!=-1 && !armed)stopTest("A   ·   Original audio");
   last=m;
   syncing=true;auto.setChecked(armed);syncing=false;
@@ -136,7 +139,7 @@ public class Main extends Activity {
   labelText=label;
  }
  protected void onResume(){super.onResume();last=-1;watch.run();}
- protected void onPause(){timer.removeCallbacks(watch);if(!armed || !call(audio.getMode()))stopTest("A   ·   Original audio");super.onPause();}
+ protected void onPause(){demo.stop();timer.removeCallbacks(watch);if(!armed || !call(audio.getMode()))stopTest("A   ·   Original audio");super.onPause();}
 
  void arm(){
   try{startForegroundService(new android.content.Intent(this,Monitor.class));}
