@@ -1,7 +1,7 @@
 # Clarity
 [Download the latest APK](https://github.com/PlasticBuild/Clarity/releases/latest) · Android 12+
 
-Clarity 0.7 compares 11 synchronized tracks on one 10.5-second simulated call. Tap **Play sample** and switch between RNNoise Balanced, DPDFNet2, DPDFNet8, GTCRN, DeepFilterNet3 and Restoration. The noisy reference, RNNoise Original, RNNoise Clear, WebRTC and SpeexDSP remain available. Playback uses local assets. Only the separate update checker contacts GitHub. The demo selection does not change live calls.
+Clarity 0.7.1 compares nine synchronized tracks on one 10.5-second simulated call. Tap **Play sample** and switch between RNNoise Balanced, DPDFNet2, DPDFNet8, GTCRN, DeepFilterNet3 and Restoration. The noisy reference, RNNoise Original and RNNoise Clear remain available. Playback uses local assets. Only the separate update checker contacts GitHub. The demo selection does not change live calls.
 
 Live audio replaces the muffling test with selectable audio effects. Try Speech clarity at +2 dB first. Warm voice emphasizes lower frequencies. Loudness Enhancer raises the entire signal including noise. Adjust from +1 to +4 dB. The phone volume setting stays unchanged.
 
@@ -18,7 +18,7 @@ Use Linux with Java 21, zip, Android API 35 platform in android-35/, Android bui
 Increment versionCode and versionName and update the build output filename. Publish a stable GitHub release tagged vX.Y or vX.Y.Z with the signed APK attached and mark it latest. Drafts and prereleases do not trigger alerts.
 
 ## Comparison audio
-Source: [Open Speech Repository](https://www.voiptroubleshooter.com/open_speech/american/OSR_us_000_0010_8k.wav), American English Harvard sentences. [Usage terms](https://www.voiptroubleshooter.com/open_speech/about.html). The sample simulates a poor call with a 320–2300 Hz speech band and added hiss. Run python samples.py with the dependencies listed in the script to regenerate the four mono 8 kHz PCM tracks. Each processor receives the same noisy source. The outputs are time-aligned by cross-correlation and matched for active speech RMS. Playback crossfades over 20 ms. These are offline examples, not live call filters.
+Source: [Open Speech Repository](https://www.voiptroubleshooter.com/open_speech/american/OSR_us_000_0010_8k.wav), American English Harvard sentences. [Usage terms](https://www.voiptroubleshooter.com/open_speech/about.html). The sample simulates a poor call with a 320–2300 Hz speech band and added hiss. Run python samples.py with the dependencies listed in the script to regenerate the two mono 8 kHz PCM tracks. Each processor receives the same noisy source. The outputs are time-aligned by cross-correlation and matched for active speech RMS. Playback crossfades over 20 ms. These are offline examples, not live call filters.
 
 ## RNNoise comparison
 Original uses the bundled RNNoise output. Clear and Balanced (default) are calculated on the device when playback starts. Both emphasize the surviving 1.25–2.45 kHz speech band and ease off in quiet gaps. Balanced adds gentle gain for softer syllables. These profiles use local signal processing, with no model download or audio upload. They do not run on live calls. The sample has limited bandwidth, so lost frequencies cannot be recovered by this filter.
@@ -38,5 +38,5 @@ Run the player test against the built APK with a JDK.
 
 ```sh
 javac -d tests Voice.java Comparison.java ComparisonTest.java
-java -ea -cp tests com.plasticbuild.clarityprobe.ComparisonTest Clarity-0.7.apk
+java -ea -cp tests com.plasticbuild.clarityprobe.ComparisonTest Clarity-0.7.1.apk
 ```

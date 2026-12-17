@@ -4,8 +4,8 @@ import java.io.*;
 import java.nio.*;
 
 final class Comparison {
- static final String[] names={"Noisy call","RNNoise Balanced","DPDFNet2","DPDFNet8","GTCRN","DeepFilterNet3","Restoration","RNNoise Original","RNNoise Clear","WebRTC","SpeexDSP"};
- static final String[] files={"noisy","rnnoise","dpdfnet2","dpdfnet8","gtcrn_simple","deepfilter3","restore","rnnoise","rnnoise","webrtc","speex"};
+ static final String[] names={"Noisy call","RNNoise Balanced","DPDFNet2","DPDFNet8","GTCRN","DeepFilterNet3","Restoration","RNNoise Original","RNNoise Clear"};
+ static final String[] files={"noisy","rnnoise","dpdfnet2","dpdfnet8","gtcrn_simple","deepfilter3","restore","rnnoise","rnnoise"};
  static final int RATE=16000, LENGTH=168000, FRAME=320;
  interface Source { InputStream open(String name)throws IOException; }
 

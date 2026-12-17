@@ -23,7 +23,7 @@ public class Main extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(0xff0c1827);
   scroll.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);return i;});
   page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(23),dp(20),dp(23),dp(25));scroll.addView(page);setContentView(scroll);
-  line("PLASTICBUILD    /    CALL AUDIO   0.7",12,accent);
+  line("PLASTICBUILD    /    CALL AUDIO   0.7.1",12,accent);
   line("Clarity",36,-1);mode=line("",17,pale);
 
   demo=new Demo(this);
@@ -71,7 +71,7 @@ public class Main extends Activity {
   Button update=new Button(this);update.setText("Check for updates");page.addView(update);update.setOnClickListener(v->Updates.check(this,true));
   Updates.schedule(this);Updates.check(this,false);
   line("Speech EQ lifts voice frequencies. Loudness boosts the whole signal, including noise. Device support varies. Shared effects may also change other audio.",15,pale);
-  line("RNNoise, DeepFilterNet and WebRTC need audio samples that Android restricts on cellular calls. No microphone access.",14,accent);
+  line("RNNoise and DeepFilterNet need audio samples that Android restricts on cellular calls. No microphone access.",14,accent);
 
   if(settings.getBoolean("watch",false) && !armed)arm();
  }
